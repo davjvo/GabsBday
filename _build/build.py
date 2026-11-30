@@ -81,8 +81,14 @@ template = (HERE / "template.html").read_text(encoding="utf-8")
 # so returning guests never mix a new page with old cached files.
 import hashlib
 VER = hashlib.sha1(b"".join((SITE / f).read_bytes() for f in ("styles.css", "config.js", "main.js"))).hexdigest()[:8]
-for _t in TEXT.values():
+# Public address of the live site, used for link previews (WhatsApp, iMessage...),
+# which need absolute URLs.
+SITE_URL = "https://davjvo.github.io/GabsBday/"
+for _lang, _t in TEXT.items():
     _t["ver"] = VER
+    _t["siteUrl"] = SITE_URL
+    _t["pageUrl"] = SITE_URL + ("" if _lang == "en" else "es/")
+    _t["ogLocale"] = "en_US" if _lang == "en" else "es_DO"
 keys = set(re.findall(r"\{\{(\w+)\}\}", template))
 for lang, t in TEXT.items():
     missing = keys - t.keys()

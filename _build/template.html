@@ -35,11 +35,8 @@
     <a class="lang" href="{{altHref}}" hreflang="{{altLang}}">{{altLabel}}</a>
     <div>
       <svg class="star-icon" aria-hidden="true"><use href="#star"/></svg>
-      <p class="splash-kicker">{{splashKicker}}</p>
       <h1 id="splash-title">{{splashTitle}}</h1>
-      <p class="splash-bash">{{splashBash}}</p>
-      <p class="splash-when"><span data-cfg="fullDate">{{phDate}}</span> | <span data-cfg="time">{{phTime}}</span><br><span data-cfg="venue">{{phVenue}}</span> | <span data-cfg="address">{{phAddress}}</span></p>
-      <p class="splash-hint">{{splashText}}</p>
+      <p>{{splashText}}</p>
       <button class="btn" id="enter" type="button">{{splashButton}}</button>
       <button class="skip" id="enter-silent" type="button">{{splashSilent}}</button>
     </div>
@@ -67,8 +64,9 @@
       <div class="hero-bg" aria-hidden="true"></div>
       <div class="hero-inner">
         <p class="kicker reveal">{{heroKicker}}</p>
-        <h1 class="reveal zoom" style="--i:1">Gabs</h1>
-        <p class="sub reveal" style="--i:2"><span data-cfg="fullDate">{{phDate}}</span></p>
+        <h1 class="reveal zoom" style="--i:1">{{heroTitle}}</h1>
+        <p class="bash reveal" style="--i:2">{{heroBash}}</p>
+        <p class="sub reveal" style="--i:2"><span data-cfg="fullDate">{{phDate}}</span> | <span data-cfg="time">{{phTime}}</span><br><span data-cfg="venue">{{phVenue}}</span></p>
         <a class="btn ghost reveal" style="--i:3" href="#rsvp">{{heroButton}}</a>
       </div>
       <a class="scroll-cue" href="#details" aria-label="{{scrollLabel}}">

@@ -77,9 +77,14 @@ section { position: relative; }
 .splash.gone { opacity: 0; visibility: hidden; }
 .splash .star-icon { font-size: 3rem; color: var(--peony); filter: drop-shadow(0 0 14px rgba(250, 210, 225, .8)); animation: glow 3s ease-in-out infinite; }
 @keyframes glow { 50% { transform: scale(1.12); filter: drop-shadow(0 0 22px rgba(250, 210, 225, 1)); } }
-.splash h1 { font-size: clamp(2.4rem, 7vw, 4.2rem); font-style: italic; color: var(--cream); margin-top: 1rem; }
+.splash h1 { font-size: clamp(2.6rem, 8vw, 5rem); line-height: 1; font-style: italic; color: var(--cream); margin: .3rem 0 .5rem; }
 .splash p { margin: 0 0 2rem; }
-.splash .skip { display: block; margin-top: 1.2rem; background: none; border: 0; color: var(--cream); opacity: .75; text-decoration: underline; cursor: pointer; font: inherit; font-size: .9rem; }
+.splash .splash-kicker { font-family: var(--font-display); font-style: italic; font-size: clamp(1.1rem, 2.6vw, 1.5rem); margin: .8rem 0 0; }
+.splash .splash-bash { font-weight: 700; font-size: clamp(1.2rem, 3vw, 1.7rem); margin: 0 0 .8rem; }
+.splash .splash-bash sup { font-size: .55em; }
+.splash .splash-hint { opacity: .85; }
+.splash .splash-when { margin: 0 0 1.6rem; line-height: 1.5; }
+.splash .skip { display: block; margin: 1.2rem auto 0; background: none; border: 0; color: var(--cream); opacity: .75; text-decoration: underline; cursor: pointer; font: inherit; font-size: .9rem; }
 .splash .lang { position: absolute; z-index: 1; top: 1.2rem; right: 1.4rem; font-size: .85rem; letter-spacing: .1em; color: var(--cream); }
 .splash .btn { background: var(--cream); border-color: var(--cream); color: var(--burgundy); }
 .splash .btn:hover { background: var(--orange); border-color: var(--orange); color: var(--cream); }
@@ -147,12 +152,10 @@ section { position: relative; }
     linear-gradient(175deg, var(--night) 5%, var(--burgundy) 50%, var(--petrol) 100%);
 }
 .hero-inner { position: relative; z-index: 1; padding: 6rem 1.5rem 4rem; }
-.hero .kicker { font-family: var(--font-display); font-style: italic; font-size: clamp(1.2rem, 3vw, 1.6rem); font-weight: 500; margin: 0; }
-.hero .bash { font-family: var(--font-body); font-weight: 700; font-size: clamp(1.3rem, 3.4vw, 2rem); letter-spacing: .02em; margin: .2em 0 .6em; }
-.hero .bash sup { font-size: .55em; }
+.hero .kicker { text-transform: uppercase; letter-spacing: .3em; font-size: .8rem; font-weight: 600; }
 .hero-inner { text-shadow: 0 2px 14px rgba(42, 1, 16, .75); }
-.hero h1 { font-size: clamp(3.2rem, 10vw, 7rem); line-height: 1; font-style: italic; font-weight: 500; margin: .1em 0; text-shadow: 0 4px 30px rgba(42, 1, 16, .7); }
-.hero .sub { font-family: var(--font-body); font-size: clamp(1rem, 2.4vw, 1.25rem); line-height: 1.5; margin: 0 0 2rem; }
+.hero h1 { font-size: clamp(4.5rem, 16vw, 10rem); font-style: italic; font-weight: 500; margin: .1em 0; text-shadow: 0 4px 30px rgba(42, 1, 16, .7); }
+.hero .sub { font-family: var(--font-display); font-size: clamp(1.2rem, 3vw, 1.7rem); margin: 0 0 2rem; }
 .scroll-cue { position: absolute; bottom: 1.8rem; left: 50%; transform: translateX(-50%); z-index: 1; color: var(--cream); animation: bob 2.2s ease-in-out infinite; }
 .scroll-cue svg { width: 28px; height: 28px; }
 @keyframes bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 8px); } }

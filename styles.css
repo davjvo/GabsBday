@@ -140,16 +140,16 @@ section { position: relative; }
 .hero-bg {
   position: absolute; inset: -8% 0; z-index: 0; will-change: transform;
   /* Your photo goes first; if it is missing, the painted placeholder shows. */
+  /* Party table photo, darkened so the cream text stays readable */
   background:
-    linear-gradient(rgba(119, 5, 35, .12), rgba(119, 5, 35, .3)),
-    url("assets/img/hero.jpg") center / cover no-repeat,
-    radial-gradient(ellipse at 82% 18%, rgba(250, 210, 225, .22), transparent 45%),
-    radial-gradient(ellipse at 12% 88%, rgba(221, 78, 40, .35), transparent 50%),
+    radial-gradient(ellipse at center, rgba(42, 1, 16, .62), rgba(42, 1, 16, .35) 75%),
+    url("assets/img/header.jpg") center / cover no-repeat,
     linear-gradient(175deg, var(--night) 5%, var(--burgundy) 50%, var(--petrol) 100%);
 }
 .hero-inner { position: relative; z-index: 1; padding: 6rem 1.5rem 4rem; }
-.hero .kicker { text-transform: uppercase; letter-spacing: .3em; font-size: .8rem; }
-.hero h1 { font-size: clamp(4.5rem, 16vw, 10rem); font-style: italic; font-weight: 500; margin: .1em 0; text-shadow: 0 4px 30px rgba(119, 5, 35, .25); }
+.hero .kicker { text-transform: uppercase; letter-spacing: .3em; font-size: .8rem; font-weight: 600; }
+.hero-inner { text-shadow: 0 2px 14px rgba(42, 1, 16, .75); }
+.hero h1 { font-size: clamp(4.5rem, 16vw, 10rem); font-style: italic; font-weight: 500; margin: .1em 0; text-shadow: 0 4px 30px rgba(42, 1, 16, .7); }
 .hero .sub { font-family: var(--font-display); font-size: clamp(1.2rem, 3vw, 1.7rem); margin: 0 0 2rem; }
 .scroll-cue { position: absolute; bottom: 1.8rem; left: 50%; transform: translateX(-50%); z-index: 1; color: var(--cream); animation: bob 2.2s ease-in-out infinite; }
 .scroll-cue svg { width: 28px; height: 28px; }
@@ -181,7 +181,8 @@ section { position: relative; }
 .card .card-top { aspect-ratio: 4 / 3; display: grid; place-items: center; font-size: 3.6rem; }
 .card:nth-child(1) .card-top { background: var(--petrol) url("assets/img/date.jpg") center / cover no-repeat; color: var(--cream); }
 .card:nth-child(1) .card-top .icon { box-sizing: content-box; padding: .32em; border-radius: 50%; background: var(--petrol); box-shadow: 0 6px 18px rgba(2, 80, 84, .35); }
-.card:nth-child(2) .card-top { background: var(--orange); color: var(--cream); }
+.card:nth-child(2) .card-top { background: var(--orange) url("assets/img/tvcolor.jpg") center / cover no-repeat; color: var(--cream); }
+.card:nth-child(2) .card-top .icon { box-sizing: content-box; padding: .32em; border-radius: 50%; background: var(--orange); box-shadow: 0 6px 18px rgba(221, 78, 40, .4); }
 .card:nth-child(3) .card-top { background: var(--pistachio); color: var(--burgundy); }
 .card .dress-link { color: var(--burgundy); text-decoration: underline; text-underline-offset: 3px; }
 .card .dress-link .icon { font-size: .8em; vertical-align: -.05em; }
@@ -197,13 +198,14 @@ section { position: relative; }
 .location-photo {
   min-height: clamp(460px, 56vw, 720px); display: flex; align-items: flex-end; color: var(--cream);
   background:
-    linear-gradient(180deg, transparent 35%, rgba(119, 5, 35, .85)),
-    url("assets/img/venue.jpg") center 40% / cover no-repeat,
+    linear-gradient(180deg, rgba(119, 5, 35, .25) 0%, rgba(119, 5, 35, .55) 45%, rgba(119, 5, 35, .92)),
+    url("assets/img/address.jpg") center / cover no-repeat,
     linear-gradient(160deg, var(--burgundy), var(--petrol));
 }
 .location-photo .wrap { padding: clamp(3.5rem, 8vw, 5.5rem) 0; }
 .location-photo h2 { text-align: left; color: var(--cream); }
-.location-photo .eyebrow { text-align: left; color: var(--cream); margin-bottom: .6rem; }
+.location-photo .wrap { text-shadow: 0 2px 12px rgba(42, 1, 16, .6); }
+.location-photo .eyebrow { text-align: left; color: var(--cream); margin-bottom: .6rem; opacity: 1; font-weight: 600; }
 .location-photo p { max-width: 36ch; font-size: 1.1rem; margin: 0 0 1.4rem; }
 .location-photo .btn-row { justify-content: flex-start; }
 .location-photo .btn:not(.ghost) { background: var(--cream); border-color: var(--cream); color: var(--burgundy); }
@@ -212,7 +214,12 @@ section { position: relative; }
 
 
 /* ---------- gifts ---------- */
-.gifts-box { text-align: center; }
+#gifts { background: #157a55 url("assets/img/wishlist.jpg") center / cover no-repeat; }
+.gifts-box {
+  text-align: center; max-width: 620px; padding: clamp(2.2rem, 5vw, 3.2rem) clamp(1.4rem, 4vw, 3rem);
+  background: rgba(248, 246, 236, .94); border-radius: var(--radius); box-shadow: 0 14px 40px rgba(0, 40, 30, .3);
+}
+.gifts-box .eyebrow { opacity: 1; }
 .gifts-box .gift-icon { font-size: 3rem; color: var(--orange); margin-bottom: 1rem; }
 .gifts-box p { max-width: 44ch; margin: 0 auto 2rem; }
 
@@ -264,11 +271,14 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 /* ---------- wall ---------- */
 #wall {
   background:
-    linear-gradient(rgba(248, 246, 236, .4), rgba(248, 246, 236, .4)),
     url("assets/img/note-bg.jpg") center / cover no-repeat,
-    var(--cream);
+    #1746a8;
 }
-#wall .wrap > h2, #wall .wrap > .eyebrow { text-shadow: 0 0 18px var(--cream), 0 0 6px var(--cream); }
+#wall .wrap > h2, #wall .wrap > .eyebrow {
+  width: fit-content; margin-inline: auto; background: rgba(248, 246, 236, .92);
+  padding: .15em .7em; border-radius: 12px;
+}
+#wall .wrap > h2 { margin-bottom: .6rem; }
 #wall .eyebrow { opacity: 1; }
 #wall .wall-form { background: rgba(248, 246, 236, .92); padding: 1.6rem; border-radius: var(--radius); box-shadow: 0 10px 30px rgba(2, 80, 84, .18); }
 .wall-form { max-width: 560px; margin: 0 auto 3rem; }
@@ -288,9 +298,16 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .note.c4 { background: #F1ECDA; }
 
 /* ---------- footer ---------- */
-.site-footer { background: var(--burgundy); color: var(--cream); text-align: center; padding: 3.5rem 1rem 4.5rem; }
-.site-footer p { margin: .6rem 0; }
-.site-footer a { color: var(--peony); }
+/* The footer is only the venue illustration ("see you there"), with a small credit */
+.site-footer {
+  position: relative; aspect-ratio: 1240 / 736;
+  background: var(--burgundy) url("assets/img/venue.jpg") center 40% / cover no-repeat;
+}
+.site-footer .credit {
+  position: absolute; left: 0; right: 0; bottom: .9rem; margin: 0; text-align: center;
+  font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--cream);
+  opacity: .85; text-shadow: 0 1px 6px rgba(0, 0, 0, .7);
+}
 
 /* ---------- placeholders (remove once real content is in) ---------- */
 .ph { background: rgba(221, 78, 40, .12); outline: 1px dashed rgba(221, 78, 40, .6); border-radius: 4px; padding: 0 .2em; }

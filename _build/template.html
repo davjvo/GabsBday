@@ -143,7 +143,10 @@
         <h2 class="reveal">{{giftsTitle}}</h2>
         <span class="eyebrow reveal">{{giftsEyebrow}}</span>
         <p class="reveal">{{giftsText}}</p>
-        <a class="btn reveal" id="wishlist-link" href="#" target="_blank" rel="noopener">{{giftsButton}} <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+        <div class="btn-row reveal">
+          <a class="btn" id="wishlist-link" href="#" target="_blank" rel="noopener">{{giftsButton}} <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+          <a class="btn" id="amazon-link" href="#" target="_blank" rel="noopener">{{giftsButton2}} <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+        </div>
       </div>
     </section>
 
@@ -243,7 +246,8 @@
   </main>
 
   <!-- Footer: just the venue illustration, with a small credit -->
-  <footer class="site-footer" aria-label="{{footerLove}}">
+  <footer class="site-footer">
+    <p class="see-you">{{seeYou}}</p>
     <p class="credit">{{footerLove}}</p>
   </footer>
 

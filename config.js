@@ -34,6 +34,8 @@ window.SITE_CONFIG = {
 
   // Link to the external wish list.
   wishlistUrl: "https://www.elfster.com/w/gabbyp-vvdkbx/gabby-p-s-wish-list",
+  // Second list, shown next to the first one.
+  amazonUrl: "https://www.amazon.com/registries/gl/guest-view/34KHZAARBKCH2",
 
   // Song that plays after the guest taps "Open invitation".
   // YouTube video id (the part after youtu.be/ or watch?v=). It streams

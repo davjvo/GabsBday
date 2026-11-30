@@ -28,7 +28,7 @@ TEXT = {
         "locationEyebrow": "Where We'll Be", "mapTitle": "Map to the party",
         "giftsTitle": "Wish List", "giftsEyebrow": "Only If You'd Like",
         "giftsText": "Having you there is the best gift of all. But if you'd like to bring a little something, here are a few things she's been dreaming of.",
-        "giftsButton": "See her wish list",
+        "giftsButton": "Elfster wish list", "giftsButton2": "Amazon registry",
         "rsvpEyebrow": "Kindly Reply By",
         "fName": "Your name", "fAttending": "Will you join us?", "yes": "Yes, I'll be there!", "no": "Sadly, I can't make it",
         "fGuests": "How many people are coming with you?", "fNote": "Anything we should know?",
@@ -40,7 +40,7 @@ TEXT = {
         "songListLabel": "Requested songs",
         "wallTitle": "Leave Her a Note", "wallEyebrow": "For the Birthday Girl",
         "fMessage": "Your message", "fMessagePh": "Write something sweet…", "wallButton": "Pin it to the wall",
-        "footerLove": "Made with love by Ksimerito",
+        "footerLove": "Made with love by Ksimerito", "seeYou": "See you there",
     },
     "es": {
         "lang": "es", "root": "../", "altHref": "../", "altLang": "en", "altLabel": "English version", "altShort": "EN",
@@ -60,7 +60,7 @@ TEXT = {
         "locationEyebrow": "Dónde nos vemos", "mapTitle": "Mapa de la fiesta",
         "giftsTitle": "Lista de deseos", "giftsEyebrow": "Solo si quieres",
         "giftsText": "Tu presencia es el mejor regalo. Pero si quieres traerle un detallito, aquí tienes algunas cosas con las que sueña.",
-        "giftsButton": "Ver su lista de deseos",
+        "giftsButton": "Lista en Elfster", "giftsButton2": "Registro en Amazon",
         "rsvpEyebrow": "Confirma antes del",
         "fName": "Tu nombre", "fAttending": "¿Nos acompañas?", "yes": "¡Sí, ahí estaré!", "no": "Esta vez no podré",
         "fGuests": "¿Cuántas personas vienen contigo?", "fNote": "¿Algo que debamos saber?",
@@ -72,7 +72,7 @@ TEXT = {
         "songListLabel": "Canciones pedidas",
         "wallTitle": "Déjale un mensajito", "wallEyebrow": "Para la cumpleañera",
         "fMessage": "Tu mensaje", "fMessagePh": "Escribe algo bonito…", "wallButton": "Pegarlo en el muro",
-        "footerLove": "Hecho con amor por Ksimerito",
+        "footerLove": "Hecho con amor por Ksimerito", "seeYou": "Nos vemos allí",
     },
 }
 

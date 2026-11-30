@@ -314,6 +314,11 @@
     if (CFG.wishlistUrl && CFG.wishlistUrl !== "#") wishlist.href = CFG.wishlistUrl;
     else wishlist.removeAttribute("target");
   }
+  const amazon = $("#amazon-link");
+  if (amazon) {
+    if (CFG.amazonUrl) amazon.href = CFG.amazonUrl;
+    else amazon.hidden = true;
+  }
 
   /* ==========================================================
      Forms

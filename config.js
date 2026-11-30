@@ -30,7 +30,7 @@ window.SITE_CONFIG = {
   // Paste the Apps Script web app URL here after setup (see SETUP.md).
   // While it is empty the site runs in demo mode: forms save only in
   // this browser, so you can try everything before setting up Sheets.
-  endpoint: "https://script.google.com/macros/s/AKfycbyyB2QLW2yOT3dsHWGpEuauR2emgk0F282NmyvwFcks8PDeVraWXI3koSUSvlfdftbR2A/exec",
+  endpoint: "https://script.google.com/macros/s/AKfycbzqtmBGyVxn2_lKWuKdneFGBf2JXQ3yOyy8Uhl6JnbCRZet_lCdr542m1NJUvLMVllGOA/exec",
 
   // Link to the external wish list.
   wishlistUrl: "https://www.elfster.com/w/gabbyp-vvdkbx/gabby-p-s-wish-list",

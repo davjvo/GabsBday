@@ -32,11 +32,7 @@
       by: "from",
       captcha: "Please tick the \"I'm not a robot\" box.",
       captchaFail: "The robot check didn't go through. Please tick it again.",
-      calTitle: "Gabs' birthday",
-      prev: "Previous", next: "Next", page: (a, b) => `${a} of ${b}`,
-      seeAll: "See all", close: "Close", allSongs: "All requested songs", allNotes: "All the notes",
-      search: "Search song, artist or name", noMatch: "No songs match that search.",
-      count: (n, w) => `${n} ${w}`, songsW: ["song", "songs"], notesW: ["note", "notes"]
+      calTitle: "Gabs' birthday"
     },
     es: {
       days: "días", hours: "horas", mins: "minutos", secs: "segundos",
@@ -57,11 +53,7 @@
       by: "de",
       captcha: "Marca la casilla \"No soy un robot\".",
       captchaFail: "La verificación no funcionó. Márcala de nuevo, por favor.",
-      calTitle: "Cumpleaños de Gabs",
-      prev: "Anterior", next: "Siguiente", page: (a, b) => `${a} de ${b}`,
-      seeAll: "Ver todo", close: "Cerrar", allSongs: "Todas las canciones", allNotes: "Todos los mensajitos",
-      search: "Busca canción, artista o nombre", noMatch: "Ninguna canción coincide con esa búsqueda.",
-      count: (n, w) => `${n} ${w}`, songsW: ["canción", "canciones"], notesW: ["mensajito", "mensajitos"]
+      calTitle: "Cumpleaños de Gabs"
     }
   }[LANG];
 
@@ -458,169 +450,70 @@
     rsvp.closest(".form-box").classList.add("done");
   });
 
-  /* ----------------------------------------------------------
-     Pages of 5: songs and notes are shown 5 at a time with
-     ‹ › buttons. Every page sits in the same grid cell, so the
-     box is always as tall as the tallest page and the layout
-     never jumps (a last page with 3 keeps the space of 5).
-     ---------------------------------------------------------- */
-  const PER_PAGE = 5;
-  function paginate(box, items, makeEl, pageTag, onSeeAll) {
-    const old = box.nextElementSibling;
-    if (old && old.classList.contains("pager")) old.parentNode.removeChild(old);
-    box.innerHTML = "";
-    box.hidden = !items.length;
-    if (!items.length) return;
-    const pages = [];
-    for (let p = 0; p * PER_PAGE < items.length; p++) {
-      const page = document.createElement(pageTag);
-      page.className = "page";
-      items.slice(p * PER_PAGE, (p + 1) * PER_PAGE).forEach((it, i) => page.appendChild(makeEl(it, p * PER_PAGE + i, i)));
-      box.appendChild(page);
-      pages.push(page);
-    }
-    let cur = 0;
-    const nav = document.createElement("nav");
-    nav.className = "pager";
-    nav.hidden = pages.length < 2;
-    nav.innerHTML = `<div class="pager-row"><button type="button" class="pager-btn" data-d="-1" aria-label="${STR.prev}">‹</button><span class="pager-pos" aria-live="polite"></span><button type="button" class="pager-btn" data-d="1" aria-label="${STR.next}">›</button></div><button type="button" class="see-all">${STR.seeAll}</button>`;
-    const [prev, next] = $$(".pager-btn", nav);
-    $(".see-all", nav).addEventListener("click", onSeeAll);
-    function show(n, animate) {
-      cur = (n + pages.length) % pages.length;
-      pages.forEach((pg, i) => {
-        const on = i === cur;
-        pg.classList.toggle("on", on);
-        pg.setAttribute("aria-hidden", on ? "false" : "true");
-        if (on && animate) { pg.classList.remove("flip"); void pg.offsetWidth; pg.classList.add("flip"); }
-      });
-      $(".pager-pos", nav).textContent = STR.page(cur + 1, pages.length);
-    }
-    prev.addEventListener("click", () => show(cur - 1, true));
-    next.addEventListener("click", () => show(cur + 1, true));
-    box.after(nav);
-    show(0, false);
-  }
-
-  /* ----------------------------------------------------------
-     "See all" modal: a native <dialog>. Closes with the ✕ button,
-     the Esc key, or a click outside the panel. The page behind
-     stops scrolling while it is open.
-     ---------------------------------------------------------- */
-  const modal = document.createElement("dialog");
-  modal.className = "modal";
-  modal.innerHTML = `<div class="modal-panel" role="document">
-      <header class="modal-head"><div><h3 class="modal-title" id="modal-title"></h3><p class="modal-count"></p></div>
-        <button type="button" class="modal-close" aria-label="${STR.close}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-      <label class="modal-search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" autocomplete="off" placeholder="${STR.search}" aria-label="${STR.search}"></label>
-      <div class="modal-body" tabindex="-1"></div>
-    </div>`;
-  modal.setAttribute("aria-labelledby", "modal-title");
-  document.body.appendChild(modal);
-  const mBody = $(".modal-body", modal), mSearch = $(".modal-search", modal), mInput = $("input", mSearch);
-  function closeModal() { if (modal.close) { if (modal.open) modal.close(); } else { modal.removeAttribute("open"); modal.dispatchEvent(new Event("close")); } }
-  $(".modal-close", modal).addEventListener("click", closeModal);
-  modal.addEventListener("click", ev => { if (ev.target === modal) closeModal(); });
-  // Esc always closes (even while typing in the search box, which would otherwise just clear it)
-  modal.addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.preventDefault(); closeModal(); } });
-  modal.addEventListener("close", () => { document.documentElement.classList.remove("modal-open"); mInput.value = ""; });
-  function openModal({ title, kind, items, words, render, searchable }) {
-    modal.className = `modal modal-${kind}`;
-    $(".modal-title", modal).textContent = title;
-    mSearch.hidden = !searchable;
-    function draw(list) {
-      mBody.innerHTML = "";
-      const n = list.length;
-      $(".modal-count", modal).textContent = STR.count(n, words[n === 1 ? 0 : 1]);
-      if (!n) { const p = document.createElement("p"); p.className = "modal-empty"; p.textContent = STR.noMatch; mBody.appendChild(p); return; }
-      const wrap = document.createElement(kind === "songs" ? "ol" : "div");
-      wrap.className = "modal-list";
-      list.forEach((it, i) => wrap.appendChild(render(it, i, 0)));
-      mBody.appendChild(wrap);
-    }
-    mInput.oninput = () => {
-      const q = norm(mInput.value);
-      draw(q ? items.filter(s => norm(`${s.title} ${s.artist} ${s.name}`).includes(q)) : items);
-    };
-    draw(items);
-    document.documentElement.classList.add("modal-open");
-    if (modal.showModal) modal.showModal(); else modal.setAttribute("open", "");
-    mBody.scrollTop = 0;
-    (searchable && matchMedia("(hover: hover)").matches ? mInput : $(".modal-close", modal)).focus();
-  }
-  // Case- and accent-insensitive search ("cancion" finds "canción")
-  function norm(t) { return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }
-
-  // Song requests: one per person, newest first
+  // Song requests: one per person
   const songForm = $("#song-form");
   const songList = $("#song-list");
   const SONG_KEY = "gabs-song-done";
-  let songItems = [];
   if (songForm && localStorage.getItem(SONG_KEY)) songForm.closest(".form-box").classList.add("done");
   handle(songForm, "song", (r, data, msg) => {
     if (!r.ok && r.error === "duplicate") { localStorage.setItem(SONG_KEY, "1"); return flash(msg, STR.songDup, "err"); }
     if (!r.ok) return flash(msg, STR.lost, "err");
     localStorage.setItem(SONG_KEY, "1");
     songForm.closest(".form-box").classList.add("done");
-    showSongs([data].concat(songItems));
+    if (songList) { songList.hidden = false; songList.prepend(songItem(data, 0)); }
     loadSongs();
   });
-  function songItem(s, i, k) {
+  function songItem(s, i) {
     const li = document.createElement("li");
-    li.style.setProperty("--k", k);
+    li.className = "reveal"; li.style.setProperty("--i", Math.min(i, 6));
     li.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-note"/></svg><span><b></b> · <span></span></span><small></small>`;
     $("b", li).textContent = s.title;
     $("span > span", li).textContent = s.artist;
     $("small", li).textContent = `${STR.by} ${s.name}`;
+    watch(li);
     return li;
-  }
-  function showSongs(items) {
-    if (!songList) return;
-    paginate(songList, items, songItem, "ol", () => openModal({ title: STR.allSongs, kind: "songs", items, words: STR.songsW, render: songItem, searchable: true }));
   }
   async function loadSongs() {
     if (!songList) return;
     try {
-      songItems = (await api.list("song")).slice().reverse();
-      showSongs(songItems);
-    } catch (e) { /* list stays as it was */ }
+      const items = await api.list("song");
+      songList.innerHTML = "";
+      songList.hidden = !items.length;
+      if (!items.length) return;
+      items.slice().reverse().forEach((s, i) => songList.appendChild(songItem(s, i)));
+    } catch (e) { /* list stays empty */ }
   }
 
-  // Note wall: shuffled on every visit, 5 per page.
-  // Your own note (just sent) goes first so you can see it.
+  // Note wall
   const wallForm = $("#wall-form");
   const wall = $("#wall-notes");
-  let myNote = null;
   handle(wallForm, "note", (r, data, msg) => {
     if (!r.ok) return flash(msg, STR.lost, "err");
     wallForm.reset();
     flash(msg, r.approved === false ? STR.notePending : STR.noteOk, "ok");
-    if (r.approved !== false) { myNote = data; loadWall(); }
+    if (wall && r.approved !== false) { wall.hidden = false; wall.prepend(noteEl(data, 0)); }
+    loadWall();
   });
-  function shuffle(a) {
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-    return a;
-  }
-  function noteEl(n, i, k) {
+  function noteEl(n, i) {
     const el = document.createElement("article");
-    el.className = `note c${i % 5}`;
+    el.className = `note reveal c${i % 5}`;
     el.style.setProperty("--tilt", (((i * 37) % 7) - 3) * 0.6 + "deg");
-    el.style.setProperty("--k", k);
+    el.style.setProperty("--i", i % 3);
     el.innerHTML = "<p></p><footer></footer>";
     $("p", el).textContent = n.message;
     $("footer", el).textContent = "— " + n.name;
+    watch(el);
     return el;
   }
   async function loadWall() {
     if (!wall) return;
-    let items = [];
-    try { items = shuffle((await api.list("note")).slice()); } catch (e) { if (!myNote) return; }
-    if (myNote) {
-      const at = items.findIndex(n => n.name === myNote.name && n.message === myNote.message);
-      if (at >= 0) items.splice(at, 1);
-      items.unshift(myNote);
-    }
-    paginate(wall, items, noteEl, "div", () => openModal({ title: STR.allNotes, kind: "notes", items, words: STR.notesW, render: noteEl }));
+    try {
+      const items = await api.list("note");
+      wall.innerHTML = "";
+      wall.hidden = !items.length;
+      if (!items.length) return;
+      items.slice().reverse().forEach((n, i) => wall.appendChild(noteEl(n, i)));
+    } catch (e) { /* wall stays empty */ }
   }
 
   if (DEMO) $$(".demo-note").forEach(el => { el.textContent = STR.demo; el.hidden = false; });

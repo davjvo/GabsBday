@@ -52,6 +52,17 @@ It rewrites `index.html` and `es/index.html`. The text marked with a dashed
 outline on the page is placeholder copy; remove `class="ph"` in
 `_build/template.html` once you replace it.
 
+### Try changes at /test/ first
+
+`/test/` (and `/test/es/`) is a preview copy of the site, hidden from search
+engines and marked with a small TEST tag. It reads and writes the same Google
+Sheet as the live site, so anything you submit there is real.
+
+```
+python3 _build/build.py --test      # copy the current main.js, styles.css, config.js into test/ and build its pages
+python3 _build/build.py --promote   # happy with it? copy test/ over the live files and rebuild the live pages
+```
+
 ## 4. Connect Google Sheets (about 10 minutes)
 
 Until this is done the site runs in demo mode: forms work, but answers are

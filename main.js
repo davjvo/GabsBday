@@ -33,7 +33,10 @@
       captcha: "Please tick the \"I'm not a robot\" box.",
       captchaFail: "The robot check didn't go through. Please tick it again.",
       calTitle: "Gabs' birthday",
-      prev: "Previous", next: "Next", page: (a, b) => `${a} of ${b}`
+      prev: "Previous", next: "Next", page: (a, b) => `${a} of ${b}`,
+      seeAll: "See all", close: "Close", allSongs: "All requested songs", allNotes: "All the notes",
+      search: "Search song, artist or name", noMatch: "No songs match that search.",
+      count: (n, w) => `${n} ${w}`, songsW: ["song", "songs"], notesW: ["note", "notes"]
     },
     es: {
       days: "días", hours: "horas", mins: "minutos", secs: "segundos",
@@ -55,7 +58,10 @@
       captcha: "Marca la casilla \"No soy un robot\".",
       captchaFail: "La verificación no funcionó. Márcala de nuevo, por favor.",
       calTitle: "Cumpleaños de Gabs",
-      prev: "Anterior", next: "Siguiente", page: (a, b) => `${a} de ${b}`
+      prev: "Anterior", next: "Siguiente", page: (a, b) => `${a} de ${b}`,
+      seeAll: "Ver todo", close: "Cerrar", allSongs: "Todas las canciones", allNotes: "Todos los mensajitos",
+      search: "Busca canción, artista o nombre", noMatch: "Ninguna canción coincide con esa búsqueda.",
+      count: (n, w) => `${n} ${w}`, songsW: ["canción", "canciones"], notesW: ["mensajito", "mensajitos"]
     }
   }[LANG];
 
@@ -459,7 +465,7 @@
      never jumps (a last page with 3 keeps the space of 5).
      ---------------------------------------------------------- */
   const PER_PAGE = 5;
-  function paginate(box, items, makeEl, pageTag) {
+  function paginate(box, items, makeEl, pageTag, onSeeAll) {
     const old = box.nextElementSibling;
     if (old && old.classList.contains("pager")) old.parentNode.removeChild(old);
     box.innerHTML = "";
@@ -477,8 +483,9 @@
     const nav = document.createElement("nav");
     nav.className = "pager";
     nav.hidden = pages.length < 2;
-    nav.innerHTML = `<button type="button" class="pager-btn" data-d="-1" aria-label="${STR.prev}">‹</button><span class="pager-pos" aria-live="polite"></span><button type="button" class="pager-btn" data-d="1" aria-label="${STR.next}">›</button>`;
-    const [prev, next] = $$("button", nav);
+    nav.innerHTML = `<div class="pager-row"><button type="button" class="pager-btn" data-d="-1" aria-label="${STR.prev}">‹</button><span class="pager-pos" aria-live="polite"></span><button type="button" class="pager-btn" data-d="1" aria-label="${STR.next}">›</button></div><button type="button" class="see-all">${STR.seeAll}</button>`;
+    const [prev, next] = $$(".pager-btn", nav);
+    $(".see-all", nav).addEventListener("click", onSeeAll);
     function show(n, animate) {
       cur = (n + pages.length) % pages.length;
       pages.forEach((pg, i) => {
@@ -494,6 +501,55 @@
     box.after(nav);
     show(0, false);
   }
+
+  /* ----------------------------------------------------------
+     "See all" modal: a native <dialog>. Closes with the ✕ button,
+     the Esc key, or a click outside the panel. The page behind
+     stops scrolling while it is open.
+     ---------------------------------------------------------- */
+  const modal = document.createElement("dialog");
+  modal.className = "modal";
+  modal.innerHTML = `<div class="modal-panel" role="document">
+      <header class="modal-head"><div><h3 class="modal-title" id="modal-title"></h3><p class="modal-count"></p></div>
+        <button type="button" class="modal-close" aria-label="${STR.close}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+      <label class="modal-search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" autocomplete="off" placeholder="${STR.search}" aria-label="${STR.search}"></label>
+      <div class="modal-body" tabindex="-1"></div>
+    </div>`;
+  modal.setAttribute("aria-labelledby", "modal-title");
+  document.body.appendChild(modal);
+  const mBody = $(".modal-body", modal), mSearch = $(".modal-search", modal), mInput = $("input", mSearch);
+  function closeModal() { if (modal.close) { if (modal.open) modal.close(); } else { modal.removeAttribute("open"); modal.dispatchEvent(new Event("close")); } }
+  $(".modal-close", modal).addEventListener("click", closeModal);
+  modal.addEventListener("click", ev => { if (ev.target === modal) closeModal(); });
+  // Esc always closes (even while typing in the search box, which would otherwise just clear it)
+  modal.addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.preventDefault(); closeModal(); } });
+  modal.addEventListener("close", () => { document.documentElement.classList.remove("modal-open"); mInput.value = ""; });
+  function openModal({ title, kind, items, words, render, searchable }) {
+    modal.className = `modal modal-${kind}`;
+    $(".modal-title", modal).textContent = title;
+    mSearch.hidden = !searchable;
+    function draw(list) {
+      mBody.innerHTML = "";
+      const n = list.length;
+      $(".modal-count", modal).textContent = STR.count(n, words[n === 1 ? 0 : 1]);
+      if (!n) { const p = document.createElement("p"); p.className = "modal-empty"; p.textContent = STR.noMatch; mBody.appendChild(p); return; }
+      const wrap = document.createElement(kind === "songs" ? "ol" : "div");
+      wrap.className = "modal-list";
+      list.forEach((it, i) => wrap.appendChild(render(it, i, 0)));
+      mBody.appendChild(wrap);
+    }
+    mInput.oninput = () => {
+      const q = norm(mInput.value);
+      draw(q ? items.filter(s => norm(`${s.title} ${s.artist} ${s.name}`).includes(q)) : items);
+    };
+    draw(items);
+    document.documentElement.classList.add("modal-open");
+    if (modal.showModal) modal.showModal(); else modal.setAttribute("open", "");
+    mBody.scrollTop = 0;
+    (searchable && matchMedia("(hover: hover)").matches ? mInput : $(".modal-close", modal)).focus();
+  }
+  // Case- and accent-insensitive search ("cancion" finds "canción")
+  function norm(t) { return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }
 
   // Song requests: one per person, newest first
   const songForm = $("#song-form");
@@ -518,7 +574,10 @@
     $("small", li).textContent = `${STR.by} ${s.name}`;
     return li;
   }
-  function showSongs(items) { if (songList) paginate(songList, items, songItem, "ol"); }
+  function showSongs(items) {
+    if (!songList) return;
+    paginate(songList, items, songItem, "ol", () => openModal({ title: STR.allSongs, kind: "songs", items, words: STR.songsW, render: songItem, searchable: true }));
+  }
   async function loadSongs() {
     if (!songList) return;
     try {
@@ -561,7 +620,7 @@
       if (at >= 0) items.splice(at, 1);
       items.unshift(myNote);
     }
-    paginate(wall, items, noteEl, "div");
+    paginate(wall, items, noteEl, "div", () => openModal({ title: STR.allNotes, kind: "notes", items, words: STR.notesW, render: noteEl }));
   }
 
   if (DEMO) $$(".demo-note").forEach(el => { el.textContent = STR.demo; el.hidden = false; });

@@ -258,7 +258,9 @@
   const start = new Date(CFG.start);
   const end = CFG.end ? new Date(CFG.end) : new Date(start.getTime() + 4 * 3600e3);
   const locale = LANG === "es" ? "es" : "en-US";
-  const fmt = (d, o) => isNaN(d) ? "" : new Intl.DateTimeFormat(locale, o).format(d);
+  // Always show the party's own (Santo Domingo) date and time, not the guest's.
+  const tz = CFG.timeZone || "America/Santo_Domingo";
+  const fmt = (d, o) => isNaN(d) ? "" : new Intl.DateTimeFormat(locale, Object.assign({ timeZone: tz }, o)).format(d);
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const fill = {
     date: cap(fmt(start, { day: "numeric", month: "long" })),
@@ -268,7 +270,7 @@
     dress: (CFG.dressCode || {})[LANG] || "",
     venue: CFG.venueName || "",
     address: CFG.address || "",
-    rsvpBy: cap(fmt(new Date(CFG.rsvpBy + "T12:00"), { day: "numeric", month: "long" })),
+    rsvpBy: cap(fmt(new Date(CFG.rsvpBy + "T12:00-04:00"), { day: "numeric", month: "long" })),
     fullDate: cap(fmt(start, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))
   };
   $$("[data-cfg]").forEach(el => { const v = fill[el.dataset.cfg]; if (v) el.textContent = v; });
@@ -459,23 +461,24 @@
   });
 
   /* ----------------------------------------------------------
-     Pages of 5: songs and notes are shown 5 at a time with
-     ‹ › buttons. Every page sits in the same grid cell, so the
-     box is always as tall as the tallest page and the layout
-     never jumps (a last page with 3 keeps the space of 5).
+     Pages: songs are shown 5 at a time and notes 4 at a time
+     (a 2x2 grid) with ‹ › buttons. Every page sits in the same
+     grid cell, so the box is always as tall as the tallest page
+     and the layout never jumps (a short last page keeps the
+     space of a full one).
      ---------------------------------------------------------- */
   const PER_PAGE = 5;
-  function paginate(box, items, makeEl, pageTag, onSeeAll) {
+  function paginate(box, items, makeEl, pageTag, onSeeAll, per = PER_PAGE) {
     const old = box.nextElementSibling;
     if (old && old.classList.contains("pager")) old.parentNode.removeChild(old);
     box.innerHTML = "";
     box.hidden = !items.length;
     if (!items.length) return;
     const pages = [];
-    for (let p = 0; p * PER_PAGE < items.length; p++) {
+    for (let p = 0; p * per < items.length; p++) {
       const page = document.createElement(pageTag);
       page.className = "page";
-      items.slice(p * PER_PAGE, (p + 1) * PER_PAGE).forEach((it, i) => page.appendChild(makeEl(it, p * PER_PAGE + i, i)));
+      items.slice(p * per, (p + 1) * per).forEach((it, i) => page.appendChild(makeEl(it, p * per + i, i)));
       box.appendChild(page);
       pages.push(page);
     }
@@ -586,7 +589,7 @@
     } catch (e) { /* list stays as it was */ }
   }
 
-  // Note wall: shuffled on every visit, 5 per page.
+  // Note wall: shuffled on every visit, 4 per page (2x2).
   // Your own note (just sent) goes first so you can see it.
   const wallForm = $("#wall-form");
   const wall = $("#wall-notes");
@@ -620,7 +623,7 @@
       if (at >= 0) items.splice(at, 1);
       items.unshift(myNote);
     }
-    paginate(wall, items, noteEl, "div", () => openModal({ title: STR.allNotes, kind: "notes", items, words: STR.notesW, render: noteEl }));
+    paginate(wall, items, noteEl, "div", () => openModal({ title: STR.allNotes, kind: "notes", items, words: STR.notesW, render: noteEl }), 4);
   }
 
   if (DEMO) $$(".demo-note").forEach(el => { el.textContent = STR.demo; el.hidden = false; });

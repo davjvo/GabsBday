@@ -296,7 +296,9 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 #wall .wall-form { background: rgba(248, 246, 236, .92); padding: 1.6rem; border-radius: var(--radius); box-shadow: 0 10px 30px rgba(2, 80, 84, .18); }
 .wall-form { max-width: 560px; margin: 0 auto 3rem; }
 .wall-form .field input, .wall-form .field textarea { background: #fff; }
-.wall .page { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(260px, calc((100% - 2.8rem) / 3)), 1fr)); gap: 1.6rem 1.4rem; align-items: start; align-content: start; padding-top: 10px; }
+/* Notes: 4 per page in a 2x2 grid (one column on narrow phones). */
+.wall .page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 1.4rem; align-items: start; align-content: start; padding-top: 10px; width: 100%; max-width: 860px; justify-self: center; }
+@media (max-width: 560px) { .wall .page { grid-template-columns: 1fr; } }
 .note {
   margin: 0; padding: 1.4rem 1.3rem 1.1rem; border-radius: 6px;
   box-shadow: 0 8px 22px rgba(119, 5, 35, .1); position: relative; transform: rotate(var(--tilt, 0deg));

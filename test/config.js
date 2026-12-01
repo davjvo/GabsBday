@@ -4,10 +4,14 @@
    and the Spanish page.
    ========================================================== */
 window.SITE_CONFIG = {
-  // Party start (guest arrival), in local time (YYYY-MM-DDTHH:MM).
+  // Party start (guest arrival), Santo Domingo time, WITH its UTC offset
+  // (-04:00) so the countdown is right for guests in any timezone.
   // Friday, January 15, 2027, arrival at 8:30 PM.
-  start: "2027-01-15T20:30",
-  // Optional end time. Leave "" to hide it (calendar uses 4 hours).
+  start: "2027-01-15T20:30-04:00",
+  // Timezone used to show the date and time on the page.
+  timeZone: "America/Santo_Domingo",
+  // Optional end time, same format as start. Leave "" to hide it
+  // (calendar uses 4 hours).
   end: "",
 
   // Dress code: link to the reference look, plus an optional short line

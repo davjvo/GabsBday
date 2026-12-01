@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{title}}</title>
   <meta name="description" content="{{description}}">
-  <link rel="canonical" href="{{pageUrl}}">
+  {{testHead}}<link rel="canonical" href="{{pageUrl}}">
   <meta property="og:type" content="website">
   <meta property="og:url" content="{{pageUrl}}">
   <meta property="og:locale" content="{{ogLocale}}">
@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="{{root}}styles.css?v={{ver}}">
 </head>
 <body>
-  <!-- Shared icons, reused with <use href="#name"> -->
+{{testBadge}}  <!-- Shared icons, reused with <use href="#name"> -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
@@ -232,7 +232,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
           <p>{{songThanks}}</p>
         </div>
-        <ul class="song-list" id="song-list" aria-label="{{songListLabel}}"></ul>
+        <div class="song-list" id="song-list" role="region" aria-label="{{songListLabel}}" hidden></div>
       </div>
     </section>
 
@@ -254,7 +254,7 @@
           <button class="btn" type="submit">{{wallButton}}</button>
           <p class="form-msg" aria-live="polite"></p>
         </form>
-        <div class="wall" id="wall-notes"></div>
+        <div class="wall" id="wall-notes" hidden></div>
       </div>
     </section>
   </main>

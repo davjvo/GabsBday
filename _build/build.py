@@ -79,23 +79,51 @@ TEXT = {
 template = (HERE / "template.html").read_text(encoding="utf-8")
 # Cache-busting version: changes whenever styles, scripts or config change,
 # so returning guests never mix a new page with old cached files.
-import hashlib
-VER = hashlib.sha1(b"".join((SITE / f).read_bytes() for f in ("styles.css", "config.js", "main.js"))).hexdigest()[:8]
+import hashlib, sys, shutil
+# --test builds a private preview copy at /test/ (and /test/es/) from the
+# current styles/config/main, WITHOUT touching the live pages. Use it to try
+# a change on the real site address before it goes live:
+#     python3 _build/build.py --test
+# When it looks right, make the test version live with:
+#     python3 _build/build.py --promote
+# (copies test/'s main.js, config.js and styles.css over the live ones and
+# rebuilds the live pages). A plain build (no flag) rebuilds the live pages
+# from the live files.
+TEST = "--test" in sys.argv
+if "--promote" in sys.argv:
+    T = SITE / "test"
+    shutil.copyfile(T / "main.js", SITE / "main.js")
+    shutil.copyfile(T / "config.js", SITE / "config.js")
+    css = (T / "styles.css").read_text(encoding="utf-8").replace('url("../assets/', 'url("assets/')
+    (SITE / "styles.css").write_text(css, encoding="utf-8")
+    print("promoted test/ to the live site")
+OUT = SITE / "test" if TEST else SITE
+if TEST:
+    OUT.mkdir(exist_ok=True)
+    shutil.copyfile(SITE / "main.js", OUT / "main.js")
+    shutil.copyfile(SITE / "config.js", OUT / "config.js")
+    # styles.css points at assets/... ; from /test/ that is ../assets/...
+    css = (SITE / "styles.css").read_text(encoding="utf-8").replace('url("assets/', 'url("../assets/')
+    (OUT / "styles.css").write_text(css, encoding="utf-8")
+VER = hashlib.sha1(b"".join((OUT / f).read_bytes() for f in ("styles.css", "config.js", "main.js"))).hexdigest()[:8]
 # Public address of the live site, used for link previews (WhatsApp, iMessage...),
 # which need absolute URLs.
 SITE_URL = "https://davjvo.github.io/GabsBday/"
 for _lang, _t in TEXT.items():
     _t["ver"] = VER
     _t["siteUrl"] = SITE_URL
-    _t["pageUrl"] = SITE_URL + ("" if _lang == "en" else "es/")
+    _t["pageUrl"] = SITE_URL + ("test/" if TEST else "") + ("" if _lang == "en" else "es/")
     _t["ogLocale"] = "en_US" if _lang == "en" else "es_DO"
+    # Test pages: hidden from search engines, with a small "TEST" tag.
+    _t["testHead"] = '<meta name="robots" content="noindex, nofollow">\n  ' if TEST else ""
+    _t["testBadge"] = '  <div class="test-badge" aria-hidden="true">TEST</div>\n' if TEST else ""
 keys = set(re.findall(r"\{\{(\w+)\}\}", template))
 for lang, t in TEXT.items():
     missing = keys - t.keys()
     if missing:
         raise SystemExit(f"{lang}: missing text for {sorted(missing)}")
     html = re.sub(r"\{\{(\w+)\}\}", lambda m: t[m.group(1)], template)
-    out = SITE / ("index.html" if lang == "en" else "es/index.html")
+    out = OUT / ("index.html" if lang == "en" else "es/index.html")
     out.parent.mkdir(exist_ok=True)
     out.write_text(html, encoding="utf-8")
     print("wrote", out.relative_to(SITE))

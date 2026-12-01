@@ -43,56 +43,85 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  // Always answer with JSON, even when something breaks, so the site can
+  // show a clear message instead of waiting on Google's error page.
+  try {
+    return handlePost(e);
+  } catch (err) {
+    console.error(err);
+    return json({ ok: false, error: "server" });
+  }
+}
+
+function handlePost(e) {
   var data;
   try { data = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, error: "bad_json" }); }
   var kind = String(data.kind || "");
   if (!SHEETS[kind]) return json({ ok: false, error: "bad_kind" });
+
+  // The site retries when the connection drops. Each submission carries an
+  // id (sid); if we already saved it, just say ok again instead of adding
+  // a second row.
+  var sid = clean(data.sid, 40).replace(/[^a-z0-9]/gi, "");
+  var cache = CacheService.getScriptCache();
+  var sidKey = sid ? "sid_" + sid : "";
+  if (sidKey && cache.get(sidKey)) return json(JSON.parse(cache.get(sidKey)));
+
   if (!captchaOk(data.captcha)) return json({ ok: false, error: "captcha" });
 
+  // Wait up to 20 s for other guests' submissions to finish. If it's still
+  // busy, answer "busy" (the old waitLock threw an error page instead).
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  if (!lock.tryLock(20000)) return json({ ok: false, error: "busy" });
   try {
-    var name = clean(data.name, MAX.name);
-    var lang = data.lang === "es" ? "es" : "en";
-    var now = new Date();
-
-    if (kind === "rsvp") {
-      if (!name || ["yes", "no"].indexOf(data.attending) < 0) return json({ ok: false, error: "missing" });
-      var guests = Math.max(0, Math.min(10, parseInt(data.guests, 10) || 0));
-      append(kind, [now, name, data.attending, data.attending === "yes" ? guests : 0, clean(data.note, MAX.note), lang, clean(data.guest, 40)]);
-      return json({ ok: true });
-    }
-
-    if (kind === "note") {
-      var message = clean(data.message, MAX.message);
-      if (!name || !message) return json({ ok: false, error: "missing" });
-      append(kind, [now, name, message, !MODERATE_NOTES, lang]);
-      return json({ ok: true, approved: !MODERATE_NOTES });
-    }
-
-    if (kind === "song") {
-      var title = clean(data.title, MAX.title), artist = clean(data.artist, MAX.artist);
-      if (!name || !title || !artist) return json({ ok: false, error: "missing" });
-      // One per person: by personal guest code when the link has ?g=..., otherwise by name.
-      var key = normalize(data.guest || name);
-      var dup = readRows("song").some(function (r) { return r.key === key; });
-      if (dup) return json({ ok: false, error: "duplicate" });
-      append(kind, [now, name, title, artist, key, lang]);
-      return json({ ok: true });
-    }
-
-    if (kind === "gift") {
-      var giftId = clean(data.giftId, MAX.giftId);
-      if (!name || !giftId) return json({ ok: false, error: "missing" });
-      var taken = readRows("gift").some(function (r) { return r.giftId === giftId; });
-      if (taken) return json({ ok: false, error: "taken" });
-      append(kind, [now, giftId, name, lang]);
-      return json({ ok: true });
-    }
+    if (sidKey && cache.get(sidKey)) return json(JSON.parse(cache.get(sidKey)));
+    var result = save(kind, data);
+    if (sidKey && result.ok) cache.put(sidKey, JSON.stringify(result), 21600); // 6 hours
+    return json(result);
   } finally {
     lock.releaseLock();
   }
-  return json({ ok: false, error: "unknown" });
+}
+
+function save(kind, data) {
+  var name = clean(data.name, MAX.name);
+  var lang = data.lang === "es" ? "es" : "en";
+  var now = new Date();
+
+  if (kind === "rsvp") {
+    if (!name || ["yes", "no"].indexOf(data.attending) < 0) return { ok: false, error: "missing" };
+    var guests = Math.max(0, Math.min(10, parseInt(data.guests, 10) || 0));
+    append(kind, [now, name, data.attending, data.attending === "yes" ? guests : 0, clean(data.note, MAX.note), lang, clean(data.guest, 40)]);
+    return { ok: true };
+  }
+
+  if (kind === "note") {
+    var message = clean(data.message, MAX.message);
+    if (!name || !message) return { ok: false, error: "missing" };
+    append(kind, [now, name, message, !MODERATE_NOTES, lang]);
+    return { ok: true, approved: !MODERATE_NOTES };
+  }
+
+  if (kind === "song") {
+    var title = clean(data.title, MAX.title), artist = clean(data.artist, MAX.artist);
+    if (!name || !title || !artist) return { ok: false, error: "missing" };
+    // One per person: by personal guest code when the link has ?g=..., otherwise by name.
+    var key = normalize(data.guest || name);
+    var dup = readRows("song").some(function (r) { return r.key === key; });
+    if (dup) return { ok: false, error: "duplicate" };
+    append(kind, [now, name, title, artist, key, lang]);
+    return { ok: true };
+  }
+
+  if (kind === "gift") {
+    var giftId = clean(data.giftId, MAX.giftId);
+    if (!name || !giftId) return { ok: false, error: "missing" };
+    var taken = readRows("gift").some(function (r) { return r.giftId === giftId; });
+    if (taken) return { ok: false, error: "taken" };
+    append(kind, [now, giftId, name, lang]);
+    return { ok: true };
+  }
+  return { ok: false, error: "unknown" };
 }
 
 /* ---------- helpers ---------- */

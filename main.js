@@ -17,12 +17,14 @@
       days: "days", hours: "hours", mins: "minutes", secs: "seconds",
       today: "It's party day!",
       sending: "Sending…",
+      slow: "Still sending, hang tight…",
       rsvpOk: "Thank you! We got your answer.",
       songOk: "Added to the playlist!",
       songDup: "You've already requested a song. Just one per guest!",
       noteOk: "Your note is on the wall. Thank you!",
       notePending: "Thank you! Your note will appear once it's approved.",
       err: "Something went wrong. Please try again in a moment.",
+      offline: "We couldn't reach the server. Check your connection and try again.",
       required: "Please fill in the required fields.",
       demo: "Demo mode: saved only in this browser.",
       by: "from",
@@ -34,12 +36,14 @@
       days: "días", hours: "horas", mins: "minutos", secs: "segundos",
       today: "¡Hoy es la fiesta!",
       sending: "Enviando…",
+      slow: "Seguimos enviando, un momento…",
       rsvpOk: "¡Gracias! Recibimos tu respuesta.",
       songOk: "¡Agregada a la playlist!",
       songDup: "Ya pediste tu canción. ¡Solo una por persona!",
       noteOk: "Tu mensajito ya está en el muro. ¡Gracias!",
       notePending: "¡Gracias! Tu mensajito aparecerá cuando sea aprobado.",
       err: "Algo salió mal. Inténtalo de nuevo en un momento.",
+      offline: "No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
       required: "Por favor, completa los campos obligatorios.",
       demo: "Modo demo: se guarda solo en este navegador.",
       by: "de",
@@ -55,20 +59,58 @@
   const DEMO = !CFG.endpoint;
   const guestCode = new URLSearchParams(location.search).get("g") || "";
 
+  // fetch that gives up after `ms` instead of waiting forever.
+  async function fetchWithTimeout(url, opts, ms) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try { return await fetch(url, Object.assign({}, opts, { signal: ctrl.signal })); }
+    finally { clearTimeout(timer); }
+  }
+  // Apps Script answers errors (quota, timeouts) with an HTML page, so
+  // never trust res.json(): read text and check it really is our JSON.
+  async function readJson(res) {
+    const text = await res.text();
+    let json;
+    try { json = JSON.parse(text); } catch (e) { throw Object.assign(new Error("bad_response"), { server: true }); }
+    if (!json || typeof json.ok !== "boolean") throw Object.assign(new Error("bad_response"), { server: true });
+    return json;
+  }
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
   const api = {
     async list(kind) {
       if (DEMO) return demoGet(kind);
-      const res = await fetch(`${CFG.endpoint}?action=list&kind=${encodeURIComponent(kind)}`);
-      const json = await res.json();
+      const res = await fetchWithTimeout(`${CFG.endpoint}?action=list&kind=${encodeURIComponent(kind)}`, {}, 20000);
+      const json = await readJson(res);
       if (!json.ok) throw new Error(json.error || "error");
       return json.items || [];
     },
     async send(kind, data) {
-      const payload = Object.assign({ kind, lang: LANG, guest: guestCode }, data);
+      // `sid` lets the backend ignore a repeat of the same submission,
+      // so the retry below can never add the same RSVP twice.
+      const payload = Object.assign({ kind, lang: LANG, guest: guestCode, sid: newId() }, data);
       if (DEMO) return demoSend(payload);
       // text/plain avoids a CORS preflight, which Apps Script can't answer.
-      const res = await fetch(CFG.endpoint, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
-      return res.json();
+      const opts = { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), redirect: "follow" };
+      let lastErr;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          return await readJson(await fetchWithTimeout(CFG.endpoint, opts, 25000));
+        } catch (e) { lastErr = e; }
+        await wait(1500);
+      }
+      // Some in-app browsers (Instagram, Facebook, some WhatsApp views) block
+      // reading the answer after Google's redirect even though the request
+      // itself got through. Last try: send it "blind". If the browser
+      // delivers it, count it as sent. Same sid, so no duplicates.
+      if (!lastErr.server) {
+        try {
+          await fetchWithTimeout(CFG.endpoint, Object.assign({}, opts, { mode: "no-cors" }), 25000);
+          return { ok: true, unconfirmed: true };
+        } catch (e) { /* fall through */ }
+      }
+      throw lastErr;
     }
   };
 
@@ -352,8 +394,15 @@
     if (!form) return;
     const msg = $(".form-msg", form);
     const btn = $("button[type=submit]", form);
+    const label = btn.textContent;
+    let busy = false;
+    const unlock = () => { busy = false; btn.disabled = false; btn.removeAttribute("aria-busy"); btn.textContent = label; };
+    // Coming back with the Back button can restore a frozen copy of the page
+    // with the button still saying "Sending…". Reset it.
+    window.addEventListener("pageshow", ev => { if (ev.persisted) unlock(); });
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      if (busy) return;
       if (!form.checkValidity()) { form.reportValidity(); flash(msg, STR.required, "err"); return; }
       const data = formData(form);
       delete data["g-recaptcha-response"];
@@ -361,18 +410,17 @@
         data.captcha = captchaToken(form);
         if (!data.captcha) { flash(msg, STR.captcha, "err"); return; }
       }
-      const label = btn.textContent;
-      btn.disabled = true; btn.textContent = STR.sending; flash(msg, "");
-      try {
-        const r = await api.send(kind, data);
-        if (!r.ok && r.error === "captcha") flash(msg, STR.captchaFail, "err");
-        else onOk(r, data, msg);
-      } catch (e) {
-        flash(msg, STR.err, "err");
-      } finally {
-        captchaReset(form);
-        btn.disabled = false; btn.textContent = label;
-      }
+      busy = true; btn.disabled = true; btn.setAttribute("aria-busy", "true");
+      btn.textContent = STR.sending; flash(msg, "");
+      const slow = setTimeout(() => { btn.textContent = STR.slow; }, 6000);
+      let r = null, failed = null;
+      try { r = await api.send(kind, data); } catch (e) { failed = e; }
+      clearTimeout(slow);
+      unlock();
+      captchaReset(form);
+      if (failed) return flash(msg, failed.server ? STR.err : STR.offline, "err");
+      if (!r.ok && r.error === "captcha") return flash(msg, STR.captchaFail, "err");
+      try { onOk(r, data, msg); } catch (e) { /* the answer was saved; ignore display hiccups */ }
     });
   }
 

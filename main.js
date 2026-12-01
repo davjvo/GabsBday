@@ -18,6 +18,7 @@
       today: "It's party day!",
       sending: "Sending…",
       slow: "Still sending, hang tight…",
+      lost: "Sorry, that didn't go through. Please send it again.",
       rsvpOk: "Thank you! We got your answer.",
       songOk: "Added to the playlist!",
       songDup: "You've already requested a song. Just one per guest!",
@@ -37,6 +38,7 @@
       today: "¡Hoy es la fiesta!",
       sending: "Enviando…",
       slow: "Seguimos enviando, un momento…",
+      lost: "Ups, no se pudo enviar. Por favor, envíalo de nuevo.",
       rsvpOk: "¡Gracias! Recibimos tu respuesta.",
       songOk: "¡Agregada a la playlist!",
       songDup: "Ya pediste tu canción. ¡Solo una por persona!",
@@ -92,11 +94,13 @@
       const payload = Object.assign({ kind, lang: LANG, guest: guestCode, sid: newId() }, data);
       if (DEMO) return demoSend(payload);
       // text/plain avoids a CORS preflight, which Apps Script can't answer.
-      const opts = { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), redirect: "follow" };
+      const opts = { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), redirect: "follow", keepalive: true };
       let lastErr;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          return await readJson(await fetchWithTimeout(CFG.endpoint, opts, 25000));
+          // keepalive lets the send finish if the guest closes the page; the
+          // retry goes without it in case a browser handles it badly.
+          return await readJson(await fetchWithTimeout(CFG.endpoint, attempt ? Object.assign({}, opts, { keepalive: false }) : opts, 25000));
         } catch (e) { lastErr = e; }
         await wait(1500);
       }
@@ -106,7 +110,7 @@
       // delivers it, count it as sent. Same sid, so no duplicates.
       if (!lastErr.server) {
         try {
-          await fetchWithTimeout(CFG.endpoint, Object.assign({}, opts, { mode: "no-cors" }), 25000);
+          await fetchWithTimeout(CFG.endpoint, Object.assign({}, opts, { mode: "no-cors", keepalive: false }), 25000);
           return { ok: true, unconfirmed: true };
         } catch (e) { /* fall through */ }
       }
@@ -390,19 +394,15 @@
   const captchaToken = form => (CAPTCHA && window.grecaptcha && captchaIds.has(form)) ? grecaptcha.getResponse(captchaIds.get(form)) : "";
   const captchaReset = form => { if (CAPTCHA && window.grecaptcha && captchaIds.has(form)) grecaptcha.reset(captchaIds.get(form)); };
 
-  function handle(form, kind, onOk) {
+  /* Forms are optimistic: Google's script takes a few seconds to save,
+     so the guest sees the thank-you right away while the answer is sent in
+     the background (keepalive: it finishes even if they close the page).
+     If it really fails, the form comes back filled in, with a message. */
+  function handle(form, kind, { show, confirm, undo }) {
     if (!form) return;
     const msg = $(".form-msg", form);
-    const btn = $("button[type=submit]", form);
-    const label = btn.textContent;
-    let busy = false;
-    const unlock = () => { busy = false; btn.disabled = false; btn.removeAttribute("aria-busy"); btn.textContent = label; };
-    // Coming back with the Back button can restore a frozen copy of the page
-    // with the button still saying "Sending…". Reset it.
-    window.addEventListener("pageshow", ev => { if (ev.persisted) unlock(); });
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
-      if (busy) return;
       if (!form.checkValidity()) { form.reportValidity(); flash(msg, STR.required, "err"); return; }
       const data = formData(form);
       delete data["g-recaptcha-response"];
@@ -410,17 +410,23 @@
         data.captcha = captchaToken(form);
         if (!data.captcha) { flash(msg, STR.captcha, "err"); return; }
       }
-      busy = true; btn.disabled = true; btn.setAttribute("aria-busy", "true");
-      btn.textContent = STR.sending; flash(msg, "");
-      const slow = setTimeout(() => { btn.textContent = STR.slow; }, 6000);
+      if (navigator.onLine === false) { flash(msg, STR.offline, "err"); return; }
+      const values = Array.from(form.elements).map(el => [el, el.type === "radio" || el.type === "checkbox" ? el.checked : el.value]);
+      flash(msg, "");
+      show(data, msg);
+      captchaReset(form);
       let r = null, failed = null;
       try { r = await api.send(kind, data); } catch (e) { failed = e; }
-      clearTimeout(slow);
-      unlock();
-      captchaReset(form);
-      if (failed) return flash(msg, failed.server ? STR.err : STR.offline, "err");
-      if (!r.ok && r.error === "captcha") return flash(msg, STR.captchaFail, "err");
-      try { onOk(r, data, msg); } catch (e) { /* the answer was saved; ignore display hiccups */ }
+      if (r && r.ok) { try { confirm && confirm(r, data); } catch (e) { /* saved; ignore display hiccups */ } return; }
+      // It didn't save: put everything back so they can send it again.
+      try { undo(r, data); } catch (e) { /* keep going */ }
+      values.forEach(([el, v]) => { if (el.type === "radio" || el.type === "checkbox") el.checked = v; else if (el.name) el.value = v; });
+      form.dispatchEvent(new Event("change"));
+      let text = failed ? (failed.server ? STR.lost : STR.offline) : STR.lost;
+      if (r && r.error === "captcha") text = STR.captchaFail;
+      if (r && r.error === "duplicate") text = STR.songDup;
+      flash(msg, text, "err");
+      form.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   }
 
@@ -433,9 +439,9 @@
       guests.hidden = no;
     });
   }
-  handle(rsvp, "rsvp", (r, data, msg) => {
-    if (!r.ok) return flash(msg, STR.err, "err");
-    rsvp.closest(".form-box").classList.add("done");
+  handle(rsvp, "rsvp", {
+    show: () => rsvp.closest(".form-box").classList.add("done"),
+    undo: () => rsvp.closest(".form-box").classList.remove("done")
   });
 
   // Song requests: one per person
@@ -443,13 +449,31 @@
   const songList = $("#song-list");
   const SONG_KEY = "gabs-song-done";
   if (songForm && localStorage.getItem(SONG_KEY)) songForm.closest(".form-box").classList.add("done");
-  handle(songForm, "song", (r, data, msg) => {
-    if (!r.ok && r.error === "duplicate") { localStorage.setItem(SONG_KEY, "1"); return flash(msg, STR.songDup, "err"); }
-    if (!r.ok) return flash(msg, STR.err, "err");
-    localStorage.setItem(SONG_KEY, "1");
-    songForm.closest(".form-box").classList.add("done");
-    loadSongs();
+  handle(songForm, "song", {
+    show: data => {
+      localStorage.setItem(SONG_KEY, "1");
+      songForm.closest(".form-box").classList.add("done");
+      if (songList) { songList.hidden = false; songList.prepend(songItem(data, 0)); }
+    },
+    confirm: () => loadSongs(),
+    undo: r => {
+      // Already has a song on the list: keep the "done" state.
+      if (r && r.error === "duplicate") { loadSongs(); return; }
+      localStorage.removeItem(SONG_KEY);
+      songForm.closest(".form-box").classList.remove("done");
+      loadSongs();
+    }
   });
+  function songItem(s, i) {
+    const li = document.createElement("li");
+    li.className = "reveal"; li.style.setProperty("--i", Math.min(i, 6));
+    li.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-note"/></svg><span><b></b> · <span></span></span><small></small>`;
+    $("b", li).textContent = s.title;
+    $("span > span", li).textContent = s.artist;
+    $("small", li).textContent = `${STR.by} ${s.name}`;
+    watch(li);
+    return li;
+  }
   async function loadSongs() {
     if (!songList) return;
     try {
@@ -457,28 +481,37 @@
       songList.innerHTML = "";
       songList.hidden = !items.length;
       if (!items.length) return;
-      items.slice().reverse().forEach((s, i) => {
-        const li = document.createElement("li");
-        li.className = "reveal"; li.style.setProperty("--i", Math.min(i, 6));
-        li.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-note"/></svg><span><b></b> · <span></span></span><small></small>`;
-        $("b", li).textContent = s.title;
-        $("span > span", li).textContent = s.artist;
-        $("small", li).textContent = `${STR.by} ${s.name}`;
-        songList.appendChild(li);
-        watch(li);
-      });
+      items.slice().reverse().forEach((s, i) => songList.appendChild(songItem(s, i)));
     } catch (e) { /* list stays empty */ }
   }
 
   // Note wall
   const wallForm = $("#wall-form");
   const wall = $("#wall-notes");
-  handle(wallForm, "note", (r, data, msg) => {
-    if (!r.ok) return flash(msg, STR.err, "err");
-    wallForm.reset();
-    flash(msg, r.approved === false ? STR.notePending : STR.noteOk, "ok");
-    loadWall();
+  let pendingNote = null;
+  handle(wallForm, "note", {
+    show: (data, msg) => {
+      wallForm.reset();
+      flash(msg, STR.noteOk, "ok");
+      if (wall) { pendingNote = noteEl({ name: data.name, message: data.message }, 0); wall.hidden = false; wall.prepend(pendingNote); }
+    },
+    confirm: r => {
+      if (r.approved === false) { flash($(".form-msg", wallForm), STR.notePending, "ok"); if (pendingNote) pendingNote.remove(); }
+      loadWall();
+    },
+    undo: () => { if (pendingNote) pendingNote.remove(); pendingNote = null; }
   });
+  function noteEl(n, i) {
+    const el = document.createElement("article");
+    el.className = `note reveal c${i % 5}`;
+    el.style.setProperty("--tilt", (((i * 37) % 7) - 3) * 0.6 + "deg");
+    el.style.setProperty("--i", i % 3);
+    el.innerHTML = "<p></p><footer></footer>";
+    $("p", el).textContent = n.message;
+    $("footer", el).textContent = "— " + n.name;
+    watch(el);
+    return el;
+  }
   async function loadWall() {
     if (!wall) return;
     try {
@@ -486,17 +519,7 @@
       wall.innerHTML = "";
       wall.hidden = !items.length;
       if (!items.length) return;
-      items.slice().reverse().forEach((n, i) => {
-        const el = document.createElement("article");
-        el.className = `note reveal c${i % 5}`;
-        el.style.setProperty("--tilt", (((i * 37) % 7) - 3) * 0.6 + "deg");
-        el.style.setProperty("--i", i % 3);
-        el.innerHTML = "<p></p><footer></footer>";
-        $("p", el).textContent = n.message;
-        $("footer", el).textContent = "— " + n.name;
-        wall.appendChild(el);
-        watch(el);
-      });
+      items.slice().reverse().forEach((n, i) => wall.appendChild(noteEl(n, i)));
     } catch (e) { /* wall stays empty */ }
   }
 

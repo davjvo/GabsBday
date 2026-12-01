@@ -32,7 +32,8 @@
       by: "from",
       captcha: "Please tick the \"I'm not a robot\" box.",
       captchaFail: "The robot check didn't go through. Please tick it again.",
-      calTitle: "Gabs' birthday"
+      calTitle: "Gabs' birthday",
+      prev: "Previous", next: "Next", page: (a, b) => `${a} of ${b}`
     },
     es: {
       days: "días", hours: "horas", mins: "minutos", secs: "segundos",
@@ -53,7 +54,8 @@
       by: "de",
       captcha: "Marca la casilla \"No soy un robot\".",
       captchaFail: "La verificación no funcionó. Márcala de nuevo, por favor.",
-      calTitle: "Cumpleaños de Gabs"
+      calTitle: "Cumpleaños de Gabs",
+      prev: "Anterior", next: "Siguiente", page: (a, b) => `${a} de ${b}`
     }
   }[LANG];
 
@@ -450,70 +452,116 @@
     rsvp.closest(".form-box").classList.add("done");
   });
 
-  // Song requests: one per person
+  /* ----------------------------------------------------------
+     Pages of 5: songs and notes are shown 5 at a time with
+     ‹ › buttons. Every page sits in the same grid cell, so the
+     box is always as tall as the tallest page and the layout
+     never jumps (a last page with 3 keeps the space of 5).
+     ---------------------------------------------------------- */
+  const PER_PAGE = 5;
+  function paginate(box, items, makeEl, pageTag) {
+    const old = box.nextElementSibling;
+    if (old && old.classList.contains("pager")) old.parentNode.removeChild(old);
+    box.innerHTML = "";
+    box.hidden = !items.length;
+    if (!items.length) return;
+    const pages = [];
+    for (let p = 0; p * PER_PAGE < items.length; p++) {
+      const page = document.createElement(pageTag);
+      page.className = "page";
+      items.slice(p * PER_PAGE, (p + 1) * PER_PAGE).forEach((it, i) => page.appendChild(makeEl(it, p * PER_PAGE + i, i)));
+      box.appendChild(page);
+      pages.push(page);
+    }
+    let cur = 0;
+    const nav = document.createElement("nav");
+    nav.className = "pager";
+    nav.hidden = pages.length < 2;
+    nav.innerHTML = `<button type="button" class="pager-btn" data-d="-1" aria-label="${STR.prev}">‹</button><span class="pager-pos" aria-live="polite"></span><button type="button" class="pager-btn" data-d="1" aria-label="${STR.next}">›</button>`;
+    const [prev, next] = $$("button", nav);
+    function show(n, animate) {
+      cur = (n + pages.length) % pages.length;
+      pages.forEach((pg, i) => {
+        const on = i === cur;
+        pg.classList.toggle("on", on);
+        pg.setAttribute("aria-hidden", on ? "false" : "true");
+        if (on && animate) { pg.classList.remove("flip"); void pg.offsetWidth; pg.classList.add("flip"); }
+      });
+      $(".pager-pos", nav).textContent = STR.page(cur + 1, pages.length);
+    }
+    prev.addEventListener("click", () => show(cur - 1, true));
+    next.addEventListener("click", () => show(cur + 1, true));
+    box.after(nav);
+    show(0, false);
+  }
+
+  // Song requests: one per person, newest first
   const songForm = $("#song-form");
   const songList = $("#song-list");
   const SONG_KEY = "gabs-song-done";
+  let songItems = [];
   if (songForm && localStorage.getItem(SONG_KEY)) songForm.closest(".form-box").classList.add("done");
   handle(songForm, "song", (r, data, msg) => {
     if (!r.ok && r.error === "duplicate") { localStorage.setItem(SONG_KEY, "1"); return flash(msg, STR.songDup, "err"); }
     if (!r.ok) return flash(msg, STR.lost, "err");
     localStorage.setItem(SONG_KEY, "1");
     songForm.closest(".form-box").classList.add("done");
-    if (songList) { songList.hidden = false; songList.prepend(songItem(data, 0)); }
+    showSongs([data].concat(songItems));
     loadSongs();
   });
-  function songItem(s, i) {
+  function songItem(s, i, k) {
     const li = document.createElement("li");
-    li.className = "reveal"; li.style.setProperty("--i", Math.min(i, 6));
+    li.style.setProperty("--k", k);
     li.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-note"/></svg><span><b></b> · <span></span></span><small></small>`;
     $("b", li).textContent = s.title;
     $("span > span", li).textContent = s.artist;
     $("small", li).textContent = `${STR.by} ${s.name}`;
-    watch(li);
     return li;
   }
+  function showSongs(items) { if (songList) paginate(songList, items, songItem, "ol"); }
   async function loadSongs() {
     if (!songList) return;
     try {
-      const items = await api.list("song");
-      songList.innerHTML = "";
-      songList.hidden = !items.length;
-      if (!items.length) return;
-      items.slice().reverse().forEach((s, i) => songList.appendChild(songItem(s, i)));
-    } catch (e) { /* list stays empty */ }
+      songItems = (await api.list("song")).slice().reverse();
+      showSongs(songItems);
+    } catch (e) { /* list stays as it was */ }
   }
 
-  // Note wall
+  // Note wall: shuffled on every visit, 5 per page.
+  // Your own note (just sent) goes first so you can see it.
   const wallForm = $("#wall-form");
   const wall = $("#wall-notes");
+  let myNote = null;
   handle(wallForm, "note", (r, data, msg) => {
     if (!r.ok) return flash(msg, STR.lost, "err");
     wallForm.reset();
     flash(msg, r.approved === false ? STR.notePending : STR.noteOk, "ok");
-    if (wall && r.approved !== false) { wall.hidden = false; wall.prepend(noteEl(data, 0)); }
-    loadWall();
+    if (r.approved !== false) { myNote = data; loadWall(); }
   });
-  function noteEl(n, i) {
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  function noteEl(n, i, k) {
     const el = document.createElement("article");
-    el.className = `note reveal c${i % 5}`;
+    el.className = `note c${i % 5}`;
     el.style.setProperty("--tilt", (((i * 37) % 7) - 3) * 0.6 + "deg");
-    el.style.setProperty("--i", i % 3);
+    el.style.setProperty("--k", k);
     el.innerHTML = "<p></p><footer></footer>";
     $("p", el).textContent = n.message;
     $("footer", el).textContent = "— " + n.name;
-    watch(el);
     return el;
   }
   async function loadWall() {
     if (!wall) return;
-    try {
-      const items = await api.list("note");
-      wall.innerHTML = "";
-      wall.hidden = !items.length;
-      if (!items.length) return;
-      items.slice().reverse().forEach((n, i) => wall.appendChild(noteEl(n, i)));
-    } catch (e) { /* wall stays empty */ }
+    let items = [];
+    try { items = shuffle((await api.list("note")).slice()); } catch (e) { if (!myNote) return; }
+    if (myNote) {
+      const at = items.findIndex(n => n.name === myNote.name && n.message === myNote.message);
+      if (at >= 0) items.splice(at, 1);
+      items.unshift(myNote);
+    }
+    paginate(wall, items, noteEl, "div");
   }
 
   if (DEMO) $$(".demo-note").forEach(el => { el.textContent = STR.demo; el.hidden = false; });

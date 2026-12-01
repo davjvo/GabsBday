@@ -232,7 +232,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
           <p>{{songThanks}}</p>
         </div>
-        <ul class="song-list" id="song-list" aria-label="{{songListLabel}}"></ul>
+        <div class="song-list" id="song-list" role="region" aria-label="{{songListLabel}}" hidden></div>
       </div>
     </section>
 
@@ -254,7 +254,7 @@
           <button class="btn" type="submit">{{wallButton}}</button>
           <p class="form-msg" aria-live="polite"></p>
         </form>
-        <div class="wall" id="wall-notes"></div>
+        <div class="wall" id="wall-notes" hidden></div>
       </div>
     </section>
   </main>

@@ -274,7 +274,8 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .done form { display: none; }
 
 /* song list */
-.song-list { list-style: none; padding: 0; margin: 2.6rem auto 0; max-width: 560px; display: grid; gap: .55rem; }
+.song-list { margin: 2.6rem auto 0; max-width: 560px; }
+.song-list ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .55rem; align-content: start; }
 .song-list li { display: flex; align-items: center; gap: .8rem; background: rgba(248, 246, 236, .14); border-radius: 10px; padding: .7rem 1rem; }
 .song-list li .icon { font-size: 1.3rem; color: var(--peony); flex: none; }
 .song-list li b { font-weight: 600; }
@@ -295,9 +296,9 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 #wall .wall-form { background: rgba(248, 246, 236, .92); padding: 1.6rem; border-radius: var(--radius); box-shadow: 0 10px 30px rgba(2, 80, 84, .18); }
 .wall-form { max-width: 560px; margin: 0 auto 3rem; }
 .wall-form .field input, .wall-form .field textarea { background: #fff; }
-.wall { columns: 3 260px; column-gap: 1.4rem; }
+.wall .page { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(260px, calc((100% - 2.8rem) / 3)), 1fr)); gap: 1.6rem 1.4rem; align-items: start; align-content: start; padding-top: 10px; }
 .note {
-  break-inside: avoid; margin: 0 0 1.4rem; padding: 1.4rem 1.3rem 1.1rem; border-radius: 6px;
+  margin: 0; padding: 1.4rem 1.3rem 1.1rem; border-radius: 6px;
   box-shadow: 0 8px 22px rgba(119, 5, 35, .1); position: relative; transform: rotate(var(--tilt, 0deg));
 }
 .note::before { content: ""; position: absolute; top: -9px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--orange); box-shadow: 0 2px 4px rgba(0, 0, 0, .2); }
@@ -308,6 +309,27 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .note.c2 { background: #EEF1D6; }
 .note.c3 { background: #D5E6E5; }
 .note.c4 { background: #F1ECDA; }
+
+/* ---------- pages of 5 (songs + notes) ----------
+   All pages share one grid cell, so the box keeps the height of
+   the tallest page; only the current one is visible. */
+.song-list, .wall { display: grid; }
+.song-list[hidden], .wall[hidden] { display: none; }
+.song-list .page, .wall .page { grid-area: 1 / 1; visibility: hidden; }
+.song-list .page.on, .wall .page.on { visibility: visible; }
+.page.flip > * { animation: page-in .5s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--k, 0) * 60ms); }
+@keyframes page-in { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+.pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1.4rem auto 0; }
+.pager[hidden] { display: none; }
+.pager-btn {
+  width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 2px solid currentColor; background: transparent;
+  color: inherit; font: 600 1.5rem/1 var(--font-display); cursor: pointer; display: grid; place-items: center; padding: 0 0 .15em;
+  transition: background .2s, color .2s;
+}
+.pager-pos { font-size: .85rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; min-width: 4.5em; text-align: center; }
+#songs .pager-btn:hover { background: var(--cream); color: var(--burgundy); }
+#wall .pager { color: var(--burgundy); background: rgba(248, 246, 236, .92); width: max-content; padding: .45rem .6rem; border-radius: 999px; box-shadow: 0 6px 18px rgba(2, 80, 84, .15); }
+#wall .pager-btn:hover { background: var(--burgundy); color: var(--cream); }
 
 /* ---------- footer ---------- */
 /* The footer is only the venue illustration ("see you there"), with a small credit */
@@ -341,8 +363,6 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .js .reveal.zoom { transform: scale(.92); }
 .js .reveal.pop { transform: scale(.3) rotate(-120deg); }
 .js .reveal.in { opacity: 1; transform: none; }
-.js .note.reveal { transform: translateY(-30px) rotate(calc(var(--tilt, 0deg) * 4)); }
-.js .note.reveal.in { transform: rotate(var(--tilt, 0deg)); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

@@ -16,8 +16,9 @@
     en: {
       days: "days", hours: "hours", mins: "minutes", secs: "seconds",
       today: "It's party day!",
-      sending: "Sending…",
-      slow: "Still sending, hang tight…",
+      sending: "Saving…",
+      saving: { rsvp: "Saving your RSVP to Google. This can take a few seconds…", song: "Saving your song to Google. This can take a few seconds…", note: "Saving your note to Google. This can take a few seconds…" },
+      slow: "Still saving, please keep this page open…",
       lost: "Sorry, that didn't go through. Please send it again.",
       rsvpOk: "Thank you! We got your answer.",
       songOk: "Added to the playlist!",
@@ -36,8 +37,9 @@
     es: {
       days: "días", hours: "horas", mins: "minutos", secs: "segundos",
       today: "¡Hoy es la fiesta!",
-      sending: "Enviando…",
-      slow: "Seguimos enviando, un momento…",
+      sending: "Guardando…",
+      saving: { rsvp: "Guardando tu confirmación en Google. Puede tardar unos segundos…", song: "Guardando tu canción en Google. Puede tardar unos segundos…", note: "Guardando tu mensajito en Google. Puede tardar unos segundos…" },
+      slow: "Seguimos guardando, por favor no cierres esta página…",
       lost: "Ups, no se pudo enviar. Por favor, envíalo de nuevo.",
       rsvpOk: "¡Gracias! Recibimos tu respuesta.",
       songOk: "¡Agregada a la playlist!",
@@ -394,15 +396,22 @@
   const captchaToken = form => (CAPTCHA && window.grecaptcha && captchaIds.has(form)) ? grecaptcha.getResponse(captchaIds.get(form)) : "";
   const captchaReset = form => { if (CAPTCHA && window.grecaptcha && captchaIds.has(form)) grecaptcha.reset(captchaIds.get(form)); };
 
-  /* Forms are optimistic: Google's script takes a few seconds to save,
-     so the guest sees the thank-you right away while the answer is sent in
-     the background (keepalive: it finishes even if they close the page).
-     If it really fails, the form comes back filled in, with a message. */
-  function handle(form, kind, { show, confirm, undo }) {
+  /* Forms wait for Google to confirm the save (a few seconds), showing a
+     "saving" message with a progress bar, so nobody leaves thinking an RSVP
+     went through when it didn't. */
+  function handle(form, kind, onOk) {
     if (!form) return;
     const msg = $(".form-msg", form);
+    const btn = $("button[type=submit]", form);
+    const label = btn.textContent;
+    let busy = false;
+    const unlock = () => { busy = false; btn.disabled = false; btn.removeAttribute("aria-busy"); btn.textContent = label; };
+    // Coming back with the Back button can restore a frozen copy of the page
+    // with the button still saying "Saving…". Reset it.
+    window.addEventListener("pageshow", ev => { if (ev.persisted) { unlock(); flash(msg, ""); } });
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
+      if (busy) return;
       if (!form.checkValidity()) { form.reportValidity(); flash(msg, STR.required, "err"); return; }
       const data = formData(form);
       delete data["g-recaptcha-response"];
@@ -411,22 +420,19 @@
         if (!data.captcha) { flash(msg, STR.captcha, "err"); return; }
       }
       if (navigator.onLine === false) { flash(msg, STR.offline, "err"); return; }
-      const values = Array.from(form.elements).map(el => [el, el.type === "radio" || el.type === "checkbox" ? el.checked : el.value]);
-      flash(msg, "");
-      show(data, msg);
-      captchaReset(form);
+      busy = true; btn.disabled = true; btn.setAttribute("aria-busy", "true");
+      btn.textContent = STR.sending;
+      flash(msg, STR.saving[kind], "wait");
+      const slow = setTimeout(() => flash(msg, STR.slow, "wait"), 8000);
       let r = null, failed = null;
       try { r = await api.send(kind, data); } catch (e) { failed = e; }
-      if (r && r.ok) { try { confirm && confirm(r, data); } catch (e) { /* saved; ignore display hiccups */ } return; }
-      // It didn't save: put everything back so they can send it again.
-      try { undo(r, data); } catch (e) { /* keep going */ }
-      values.forEach(([el, v]) => { if (el.type === "radio" || el.type === "checkbox") el.checked = v; else if (el.name) el.value = v; });
-      form.dispatchEvent(new Event("change"));
-      let text = failed ? (failed.server ? STR.lost : STR.offline) : STR.lost;
-      if (r && r.error === "captcha") text = STR.captchaFail;
-      if (r && r.error === "duplicate") text = STR.songDup;
-      flash(msg, text, "err");
-      form.scrollIntoView({ behavior: "smooth", block: "center" });
+      clearTimeout(slow);
+      unlock();
+      captchaReset(form);
+      flash(msg, "");
+      if (failed) return flash(msg, failed.server ? STR.lost : STR.offline, "err");
+      if (!r.ok && r.error === "captcha") return flash(msg, STR.captchaFail, "err");
+      try { onOk(r, data, msg); } catch (e) { /* saved; ignore display hiccups */ }
     });
   }
 
@@ -439,9 +445,9 @@
       guests.hidden = no;
     });
   }
-  handle(rsvp, "rsvp", {
-    show: () => rsvp.closest(".form-box").classList.add("done"),
-    undo: () => rsvp.closest(".form-box").classList.remove("done")
+  handle(rsvp, "rsvp", (r, data, msg) => {
+    if (!r.ok) return flash(msg, STR.lost, "err");
+    rsvp.closest(".form-box").classList.add("done");
   });
 
   // Song requests: one per person
@@ -449,20 +455,13 @@
   const songList = $("#song-list");
   const SONG_KEY = "gabs-song-done";
   if (songForm && localStorage.getItem(SONG_KEY)) songForm.closest(".form-box").classList.add("done");
-  handle(songForm, "song", {
-    show: data => {
-      localStorage.setItem(SONG_KEY, "1");
-      songForm.closest(".form-box").classList.add("done");
-      if (songList) { songList.hidden = false; songList.prepend(songItem(data, 0)); }
-    },
-    confirm: () => loadSongs(),
-    undo: r => {
-      // Already has a song on the list: keep the "done" state.
-      if (r && r.error === "duplicate") { loadSongs(); return; }
-      localStorage.removeItem(SONG_KEY);
-      songForm.closest(".form-box").classList.remove("done");
-      loadSongs();
-    }
+  handle(songForm, "song", (r, data, msg) => {
+    if (!r.ok && r.error === "duplicate") { localStorage.setItem(SONG_KEY, "1"); return flash(msg, STR.songDup, "err"); }
+    if (!r.ok) return flash(msg, STR.lost, "err");
+    localStorage.setItem(SONG_KEY, "1");
+    songForm.closest(".form-box").classList.add("done");
+    if (songList) { songList.hidden = false; songList.prepend(songItem(data, 0)); }
+    loadSongs();
   });
   function songItem(s, i) {
     const li = document.createElement("li");
@@ -488,18 +487,12 @@
   // Note wall
   const wallForm = $("#wall-form");
   const wall = $("#wall-notes");
-  let pendingNote = null;
-  handle(wallForm, "note", {
-    show: (data, msg) => {
-      wallForm.reset();
-      flash(msg, STR.noteOk, "ok");
-      if (wall) { pendingNote = noteEl({ name: data.name, message: data.message }, 0); wall.hidden = false; wall.prepend(pendingNote); }
-    },
-    confirm: r => {
-      if (r.approved === false) { flash($(".form-msg", wallForm), STR.notePending, "ok"); if (pendingNote) pendingNote.remove(); }
-      loadWall();
-    },
-    undo: () => { if (pendingNote) pendingNote.remove(); pendingNote = null; }
+  handle(wallForm, "note", (r, data, msg) => {
+    if (!r.ok) return flash(msg, STR.lost, "err");
+    wallForm.reset();
+    flash(msg, r.approved === false ? STR.notePending : STR.noteOk, "ok");
+    if (wall && r.approved !== false) { wall.hidden = false; wall.prepend(noteEl(data, 0)); }
+    loadWall();
   });
   function noteEl(n, i) {
     const el = document.createElement("article");

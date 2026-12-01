@@ -257,6 +257,15 @@ fieldset.field { border: 0; padding: 0; margin: 0; }
 .form-msg { text-align: center; min-height: 1.6em; margin: 0; font-weight: 600; }
 .form-msg.ok { color: var(--petrol); }
 .form-msg.err { color: var(--orange); }
+/* "Saving to Google…" with a sliding progress bar under it */
+.form-msg.wait { font-weight: 500; }
+.form-msg.wait::after {
+  content: ""; display: block; height: 4px; max-width: 220px; margin: .6rem auto 0; border-radius: 4px;
+  background: linear-gradient(90deg, transparent 0 25%, var(--burgundy) 25% 60%, transparent 60%) 0 0 / 200% 100%, rgba(119, 5, 35, .15);
+  animation: saving 1.2s linear infinite;
+}
+@keyframes saving { from { background-position: 100% 0, 0 0; } to { background-position: -100% 0, 0 0; } }
+.band-willow .form-msg.wait::after { background: linear-gradient(90deg, transparent 0 25%, var(--cream) 25% 60%, transparent 60%) 0 0 / 200% 100%, rgba(248, 246, 236, .25); background-size: 200% 100%, auto; }
 .band-willow .form-msg.ok, .band-willow .form-msg.err { color: var(--cream); }
 .thanks { text-align: center; display: none; }
 .thanks .icon { font-size: 3.2rem; color: var(--petrol); }

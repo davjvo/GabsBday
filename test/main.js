@@ -258,7 +258,9 @@
   const start = new Date(CFG.start);
   const end = CFG.end ? new Date(CFG.end) : new Date(start.getTime() + 4 * 3600e3);
   const locale = LANG === "es" ? "es" : "en-US";
-  const fmt = (d, o) => isNaN(d) ? "" : new Intl.DateTimeFormat(locale, o).format(d);
+  // Always show the party's own (Santo Domingo) date and time, not the guest's.
+  const tz = CFG.timeZone || "America/Santo_Domingo";
+  const fmt = (d, o) => isNaN(d) ? "" : new Intl.DateTimeFormat(locale, Object.assign({ timeZone: tz }, o)).format(d);
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const fill = {
     date: cap(fmt(start, { day: "numeric", month: "long" })),
@@ -268,7 +270,7 @@
     dress: (CFG.dressCode || {})[LANG] || "",
     venue: CFG.venueName || "",
     address: CFG.address || "",
-    rsvpBy: cap(fmt(new Date(CFG.rsvpBy + "T12:00"), { day: "numeric", month: "long" })),
+    rsvpBy: cap(fmt(new Date(CFG.rsvpBy + "T12:00-04:00"), { day: "numeric", month: "long" })),
     fullDate: cap(fmt(start, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))
   };
   $$("[data-cfg]").forEach(el => { const v = fill[el.dataset.cfg]; if (v) el.textContent = v; });
